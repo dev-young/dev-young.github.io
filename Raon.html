@@ -1,0 +1,462 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>라온: 단어 만들기</title>
+    <script src="https://unpkg.com/hangul-js" type="text/javascript"></script>
+    <style>
+        body {
+            font-family: 'Apple SD Gothic Neo', 'Malgun Gothic', sans-serif;
+            background-color: #f0f4f8;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            min-height: 100vh;
+            margin: 0;
+            /* 모바일 터치 지연 제거 */
+            touch-action: manipulation;
+        }
+
+        .game-container {
+            background: white;
+            padding: 2rem;
+            border-radius: 20px;
+            box-shadow: 0 10px 30px rgba(0,0,0,0.1);
+            text-align: center;
+            max-width: 600px;
+            width: 90%;
+            position: relative;
+        }
+
+        h1 { color: #333; margin-bottom: 5px; margin-top: 0; }
+
+        .room-area {
+            background-color: #e3f2fd;
+            border: 2px solid #90caf9;
+            padding: 20px 15px;
+            border-radius: 12px;
+            margin-bottom: 15px;
+        }
+        .room-area h3 { margin: 0 0 12px 0; color: #1565c0; font-size: 1.1rem; }
+
+        .room-input-group { display: flex; justify-content: center; gap: 8px; }
+
+        #room-seed {
+            padding: 12px; border: 2px solid #1976d2; border-radius: 8px; flex: 1;
+            font-weight: bold; text-align: center; font-size: 1.1rem; outline: none; min-width: 0;
+        }
+        #room-seed:focus { border-color: #0d47a1; }
+
+        .settings-area {
+            background-color: #f8f9fa;
+            border: 1px solid #e9ecef;
+            padding: 10px;
+            border-radius: 8px;
+            margin-bottom: 20px;
+            display: flex;
+            justify-content: center;
+            gap: 15px;
+            align-items: center;
+            font-size: 0.9rem;
+        }
+        .setting-item input { width: 40px; padding: 4px; text-align: center; border: 1px solid #ccc; border-radius: 4px;}
+
+        .timer-container { display: flex; justify-content: center; margin-bottom: 5px; }
+        .timer-box {
+            font-size: 2.5rem; font-weight: 800; color: #333;
+            padding: 10px 30px; background-color: #fff3cd; border-radius: 50px;
+            box-shadow: 0 4px 10px rgba(0,0,0,0.1); letter-spacing: 2px; min-width: 160px;
+        }
+        .timer-box.urgent { color: #dc3545; background-color: #ffe3e3; animation: blink 1s infinite; }
+        .timer-box.finished { background-color: #e2e3e5; color: #666; animation: none; }
+        @keyframes blink { 50% { opacity: 0.5; } }
+
+        .score-box {
+            font-size: 1.2rem; color: #555; font-weight: bold; margin-bottom: 15px;
+            cursor: pointer; display: inline-block; padding: 8px 16px;
+            border-radius: 20px; transition: all 0.2s; border: 1px solid transparent;
+        }
+        .score-box:hover { background-color: #f1f3f5; color: #0d6efd; border-color: #dee2e6; }
+
+        .board-area {
+            background-color: #e9ecef; padding: 20px; border-radius: 15px; margin-bottom: 20px;
+            display: flex; flex-direction: column; gap: 12px;
+        }
+        .tile-row { display: flex; flex-wrap: wrap; justify-content: center; gap: 8px; min-height: 45px; }
+        .row-label { font-size: 0.8rem; font-weight: bold; color: #888; text-align: center; width: 100%; margin-bottom: 5px; }
+
+        .tile {
+            width: 42px; height: 42px; background-color: #ffcc00; color: #333;
+            font-weight: bold; font-size: 1.3rem; display: flex; align-items: center; justify-content: center;
+            border-radius: 8px; box-shadow: 0 4px 6px rgba(0,0,0,0.1); cursor: default; transition: all 0.3s ease;
+        }
+        .tile.used { background-color: #28a745; color: white; transform: scale(0.95); box-shadow: inset 0 2px 4px rgba(0,0,0,0.2); }
+
+        .input-area { display: flex; gap: 10px; justify-content: center; margin-bottom: 10px; }
+        input[type="text"]#word { padding: 12px; font-size: 1.1rem; border: 2px solid #ddd; border-radius: 8px; width: 60%; outline: none; }
+        input[type="text"]#word:focus { border-color: #ffcc00; }
+
+        button { padding: 12px 20px; background-color: #333; color: white; border: none; border-radius: 8px; font-size: 1rem; cursor: pointer; transition: background 0.2s; white-space: nowrap;}
+        button:hover { background-color: #555; }
+        button:disabled { background-color: #ccc; cursor: not-allowed; }
+        button.start-btn { background-color: #0d6efd; font-size: 1rem; font-weight: bold; padding: 0 20px; }
+        button.start-btn:hover { background-color: #0b5ed7; }
+
+        #result-message { font-size: 1rem; font-weight: bold; min-height: 1.5rem; margin-bottom: 10px;}
+        .success { color: #28a745; } .error { color: #dc3545; } .info { color: #0d6efd; } .warn { color: #fd7e14; }
+
+        /* 모달 스타일 */
+        #history-modal {
+            display: none; position: fixed; top: 0; left: 0; width: 100%; height: 100%;
+            background: rgba(0,0,0,0.5); z-index: 1000; justify-content: center; align-items: center;
+        }
+        .modal-content {
+            background: white; padding: 20px; border-radius: 15px; width: 85%; max-width: 400px;
+            text-align: center; box-shadow: 0 5px 15px rgba(0,0,0,0.3); max-height: 70vh; overflow-y: auto;
+        }
+        .modal-content h3 { margin-top: 0; color: #333; margin-bottom: 15px;}
+        .word-list { list-style: none; padding: 0; margin: 0; text-align: left; }
+        .word-list li { padding: 10px; border-bottom: 1px solid #eee; display: flex; justify-content: space-between; align-items: center; }
+        .word-info { display: flex; gap: 10px; align-items: center; }
+        .word-score { color: #28a745; font-weight: bold; font-size: 0.9rem; }
+        .delete-btn { background-color: #ff6b6b; color: white; border: none; border-radius: 4px; padding: 4px 8px; font-size: 0.8rem; cursor: pointer; }
+        .delete-btn:hover { background-color: #fa5252; }
+        .close-modal-btn { background-color: #6c757d; width: 100%; margin-top: 15px; }
+        .close-modal-btn:hover { background-color: #5a6268; }
+
+    </style>
+</head>
+<body>
+
+<div id="history-modal">
+    <div class="modal-content">
+        <h3>📜 정답 목록</h3>
+        <ul id="word-list-ui" class="word-list"></ul>
+        <div id="empty-msg" style="color:#999; margin:20px 0;">등록된 단어가 없습니다.</div>
+        <button class="close-modal-btn" onclick="toggleHistory()">닫기</button>
+    </div>
+</div>
+
+<div class="game-container">
+    <h1>🧩 라온: 단어 만들기</h1>
+
+    <div class="room-area">
+        <h3>📢 친구와 동시에 '시작'을 누르세요!</h3>
+        <div class="room-input-group">
+            <input type="text" id="room-seed" placeholder="방 제목 (예: 라온)" value="라온">
+            <button class="start-btn" onclick="initGame()">게임 시작</button>
+        </div>
+    </div>
+
+    <div class="settings-area">
+        <div class="setting-item">자음: <input type="number" id="cons-count" value="11" min="1" max="20"></div>
+        <div class="setting-item">모음: <input type="number" id="vowel-count" value="9" min="1" max="20"></div>
+        <div class="setting-item">시간: <input type="number" id="time-limit" value="3" min="1" max="60">분</div>
+    </div>
+
+    <div class="timer-container">
+        <div id="timer" class="timer-box">00:00</div>
+    </div>
+
+    <div id="score-display" class="score-box" onclick="toggleHistory()" title="클릭해서 목록 확인">
+        0점
+    </div>
+
+    <div class="board-area">
+        <div><div class="row-label">자음</div><div class="tile-row" id="consonant-row"></div></div>
+        <div style="border-top: 1px dashed #ccc; padding-top: 10px; margin-top: 10px;">
+            <div class="row-label">모음</div><div class="tile-row" id="vowel-row"></div>
+        </div>
+    </div>
+
+    <div class="input-area">
+        <input type="text" id="word" readonly onfocus="this.removeAttribute('readonly');" placeholder="게임 시작 전" disabled onkeydown="if(event.keyCode==13) checkWord(event);">
+        <button id="check-btn" onclick="checkWord()" disabled>확인</button>
+    </div>
+
+    <div id="result-message"></div>
+</div>
+
+<script>
+    let currentTiles = [];
+    let timerInterval = null;
+    let timeLeft = 0;
+    let totalScore = 0;
+    let myRng = Math.random;
+
+    let submittedWords = new Set();
+    let wordHistory = [];
+
+    const compatibleGroups = [
+        new Set(['ㄱ', 'ㄴ']), new Set(['ㅣ', 'ㅡ']),
+        new Set(['ㅏ', 'ㅓ', 'ㅗ', 'ㅜ']), new Set(['ㅑ', 'ㅕ', 'ㅛ', 'ㅠ'])
+    ];
+    const consonantsPool = 'ㄱㄱㄱㄱㄱㄱㄱㄷㄷㄷㄷㄹㄹㄹㄹㅁㅁㅁㅂㅂㅂㅅㅅㅅㅅㅇㅇㅇㅇㅇㅈㅈㅈㅊㅊㅋㅋㅌㅌㅍㅍㅎㅎㅎ'; 
+    const vowelsPool = 'ㅏㅏㅏㅏㅏㅏㅏㅏㅏㅏㅏㅏㅏㅏㅏㅏㅏㅏㅑㅑㅑㅑㅑㅑㅣㅣㅣㅣㅣㅣㅣㅣㅣㅣㅣㅣ';
+
+    function setupRNG(str) {
+        let h = 2166136261 >>> 0;
+        for (let i = 0; i < str.length; i++) {
+            h = Math.imul(h ^ str.charCodeAt(i), 16777619);
+        }
+        let seed = h;
+        return function() {
+            let t = seed += 0x6D2B79F5;
+            t = Math.imul(t ^ t >>> 15, t | 1);
+            t ^= t + Math.imul(t ^ t >>> 7, t | 61);
+            return ((t ^ t >>> 14) >>> 0) / 4294967296;
+        }
+    }
+
+    function initGame() {
+        const roomTitle = document.getElementById('room-seed').value.trim();
+        if (!roomTitle) {
+            alert("방 제목을 입력해주세요!");
+            return;
+        }
+
+        const now = new Date();
+        const timeKey = `${now.getFullYear()}${String(now.getMonth()+1).padStart(2,'0')}${String(now.getDate()).padStart(2,'0')}${String(now.getHours()).padStart(2,'0')}${String(now.getMinutes()).padStart(2,'0')}`;
+        const finalSeedString = roomTitle + '_' + timeKey;
+
+        myRng = setupRNG(finalSeedString);
+
+        const consRow = document.getElementById('consonant-row');
+        const vowelRow = document.getElementById('vowel-row');
+        const input = document.getElementById('word');
+        const checkBtn = document.getElementById('check-btn');
+        const message = document.getElementById('result-message');
+        const timerDiv = document.getElementById('timer');
+
+        let consCount = parseInt(document.getElementById('cons-count').value) || 11;
+        let vowelCount = parseInt(document.getElementById('vowel-count').value) || 9;
+        let timeLimitMin = parseInt(document.getElementById('time-limit').value) || 3;
+
+        consRow.innerHTML = '';
+        vowelRow.innerHTML = '';
+        input.value = '';
+        input.disabled = false;
+        input.placeholder = "단어를 입력하세요";
+        input.focus();
+        checkBtn.disabled = false;
+
+        timerDiv.classList.remove('finished', 'urgent');
+        message.innerHTML = `게임 시작! (시드: ${roomTitle} / 시간: ${now.getHours()}:${String(now.getMinutes()).padStart(2,'0')})`;
+        message.className = 'info';
+
+        totalScore = 0;
+        submittedWords.clear();
+        wordHistory = [];
+        updateScoreUI();
+
+        currentTiles = [];
+
+        let pickedCons = getRandomChars(consonantsPool, consCount);
+        let pickedVowels = getRandomChars(vowelsPool, vowelCount);
+
+        pickedCons.sort();
+        pickedVowels.sort();
+        currentTiles = [...pickedCons, ...pickedVowels];
+
+        pickedCons.forEach(char => consRow.appendChild(createTileElement(char)));
+        pickedVowels.forEach(char => vowelRow.appendChild(createTileElement(char)));
+
+        startTimer(timeLimitMin * 60);
+    }
+
+    function getRandomChars(sourceStr, count) {
+        let result = [];
+        for (let i = 0; i < count; i++) {
+            const randomIndex = Math.floor(myRng() * sourceStr.length);
+            result.push(sourceStr[randomIndex]);
+        }
+        return result;
+    }
+
+    function startTimer(seconds) {
+        if (timerInterval) clearInterval(timerInterval);
+        timeLeft = seconds;
+        updateTimerDisplay();
+
+        timerInterval = setInterval(() => {
+            timeLeft--;
+            updateTimerDisplay();
+            if (timeLeft <= 0) endGame();
+        }, 1000);
+    }
+
+    function updateTimerDisplay() {
+        const timerDiv = document.getElementById('timer');
+        const minutes = Math.floor(timeLeft / 60);
+        const seconds = timeLeft % 60;
+        timerDiv.textContent = `${String(minutes).padStart(2, '0')}:${String(seconds).padStart(2, '0')}`;
+
+        if (timeLeft > 0 && timeLeft <= 10) timerDiv.classList.add('urgent');
+        else timerDiv.classList.remove('urgent');
+    }
+
+    function endGame() {
+        clearInterval(timerInterval);
+        const message = document.getElementById('result-message');
+        const timerDiv = document.getElementById('timer');
+        message.textContent = `⏰ 시간 종료! 최종 점수: ${totalScore}점`;
+        message.className = 'info';
+        timerDiv.classList.remove('urgent');
+        timerDiv.classList.add('finished');
+    }
+
+    function createTileElement(char) {
+        const div = document.createElement('div');
+        div.className = 'tile';
+        div.textContent = char;
+        return div;
+    }
+
+    function updateScoreUI() {
+        const scoreDisplay = document.getElementById('score-display');
+        scoreDisplay.innerHTML = `${totalScore}점`;
+    }
+
+    function toggleHistory() {
+        const modal = document.getElementById('history-modal');
+        if (modal.style.display === 'flex') {
+            modal.style.display = 'none';
+        } else {
+            renderHistoryList();
+            modal.style.display = 'flex';
+        }
+    }
+
+    function renderHistoryList() {
+        const listUi = document.getElementById('word-list-ui');
+        const emptyMsg = document.getElementById('empty-msg');
+        listUi.innerHTML = '';
+
+        if (wordHistory.length === 0) {
+            emptyMsg.style.display = 'block';
+        } else {
+            emptyMsg.style.display = 'none';
+            for(let i = wordHistory.length - 1; i >= 0; i--) {
+                const item = wordHistory[i];
+                const li = document.createElement('li');
+                li.innerHTML = `
+                    <div class="word-info">
+                        <span>${item.word}</span>
+                        <span class="word-score">+${item.score}</span>
+                    </div>
+                    <button class="delete-btn" onclick="deleteWord(${i})">삭제</button>
+                `;
+                listUi.appendChild(li);
+            }
+        }
+    }
+
+    function deleteWord(index) {
+        const target = wordHistory[index];
+        if (!target) return;
+        totalScore -= target.score;
+        submittedWords.delete(target.word);
+        wordHistory.splice(index, 1);
+        updateScoreUI();
+        renderHistoryList();
+    }
+
+    // ★ 수정된 checkWord 함수 (이벤트 수신)
+    function checkWord(event) {
+        // 엔터키 입력 시 기본 동작(키보드 내려감 등) 방지
+        if(event && event.type === 'keydown') {
+            event.preventDefault();
+        }
+
+        const inputEl = document.getElementById('word');
+        const inputVal = inputEl.value.trim();
+        const message = document.getElementById('result-message');
+        const tileElements = document.querySelectorAll('.tile');
+
+        // 입력값이 없으면 포커스만 유지하고 종료
+        if (!inputVal) {
+            inputEl.focus();
+            return;
+        }
+
+        if (submittedWords.has(inputVal)) {
+            message.textContent = `이미 등록된 단어입니다: "${inputVal}"`;
+            message.className = 'warn';
+            inputEl.select(); // 텍스트 전체 선택
+            inputEl.focus();  // 포커스 유지
+            return;
+        }
+
+        let rawJamos = Hangul.disassemble(inputVal);
+        let inputJamos = [];
+        for (let jamo of rawJamos) {
+            if (jamo === 'ㅐ') inputJamos.push('ㅏ', 'ㅣ');
+            else if (jamo === 'ㅔ') inputJamos.push('ㅓ', 'ㅣ');
+            else if (jamo === 'ㅒ') inputJamos.push('ㅑ', 'ㅣ');
+            else if (jamo === 'ㅖ') inputJamos.push('ㅕ', 'ㅣ');
+            else if (jamo === 'ㄲ') inputJamos.push('ㄱ', 'ㄱ');
+            else if (jamo === 'ㄸ') inputJamos.push('ㄷ', 'ㄷ');
+            else if (jamo === 'ㅃ') inputJamos.push('ㅂ', 'ㅂ');
+            else if (jamo === 'ㅆ') inputJamos.push('ㅅ', 'ㅅ');
+            else if (jamo === 'ㅉ') inputJamos.push('ㅈ', 'ㅈ');
+            else inputJamos.push(jamo);
+        }
+
+        let tempTiles = [...currentTiles];
+        let usedIndices = [];
+        let isPossible = true;
+        let missingChars = [];
+
+        tileElements.forEach(el => el.className = 'tile');
+
+        for (let requiredChar of inputJamos) {
+            let foundIndex = -1;
+            foundIndex = tempTiles.indexOf(requiredChar);
+            if (foundIndex === -1) {
+                const group = compatibleGroups.find(g => g.has(requiredChar));
+                if (group) foundIndex = tempTiles.findIndex(tile => group.has(tile));
+            }
+
+            if (foundIndex !== -1) {
+                tempTiles[foundIndex] = null;
+                usedIndices.push({ index: foundIndex });
+            } else {
+                isPossible = false;
+                missingChars.push(requiredChar);
+            }
+        }
+
+        if (isPossible) {
+            const score = inputJamos.length;
+
+            if (timeLeft <= 0) {
+                message.textContent = `성공! "${inputVal}" (시간 종료로 점수 미반영)`;
+                message.className = 'success';
+            } else {
+                totalScore += score;
+                submittedWords.add(inputVal);
+                wordHistory.push({ word: inputVal, score: score });
+
+                updateScoreUI();
+                message.textContent = `성공! "${inputVal}" (+${score}점)`;
+                message.className = 'success';
+            }
+
+            inputEl.value = '';
+            usedIndices.forEach(item => {
+                tileElements[item.index].classList.add('used');
+            });
+        } else {
+            message.textContent = `실패! 부족한 타일: [ ${missingChars.join(', ')} ]`;
+            message.className = 'error';
+        }
+
+        // ★ 핵심: 로직 종료 후 입력창 포커스 강제 유지
+        inputEl.focus();
+    }
+</script>
+
+</body>
+</html>
